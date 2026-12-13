@@ -1,0 +1,471 @@
+// ACADEMIA — normalized data model
+// ---------------------------------------------------------------------------
+// DATABASE PROVIDER
+// This repo ships with SQLite so `npm run setup` works with zero external
+// services (ideal for a hackathon demo). To run on PostgreSQL:
+//   1) docker compose up -d
+//   2) change provider below to "postgresql"
+//   3) set DATABASE_URL in .env
+//   4) npm run db:push && npm run db:seed
+// The schema deliberately avoids SQLite-only features, so no other edit is
+// required to switch.
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider     = "prisma-client-js"
+  // Rust-free client: the query compiler runs in WASM and talks to the
+  // database through a driver adapter (see src/lib/db.ts). This keeps the app
+  // portable — including Windows-on-ARM machines where the native Prisma
+  // engine has no build — and still gives the full Prisma Client API.
+  engineType = "client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Accounts & profile
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("student")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  profile       StudentProfile?
+  notifications Notification[]
+}
+
+model StudentProfile {
+  id        String @id @default(cuid())
+  userId    String @unique
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Academic identity
+  department        String  @default("")
+  degree            String  @default("")
+  yearOfStudy       Int     @default(1)
+  college           String  @default("")
+
+  // Goals & preferences
+  dreamJob          String  @default("")
+  domain            String  @default("") // e.g. "AI & Data Science"
+  skillLevel        String  @default("beginner") // beginner | intermediate | advanced
+  interests         String  @default("[]") // JSON string[]
+  studyHoursPerDay  Int     @default(2)
+  preferredStudyTime String @default("evening") // morning | afternoon | evening | night
+  location          String  @default("")
+  workMode          String  @default("any") // remote | onsite | hybrid | any
+  bio               String  @default("")
+  // JSON notification preferences: { planner, deadlines, hackathons, internships,
+  // milestones, quizzes, career, frequency }
+  notificationPrefs String  @default("{}")
+
+  onboarded  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  skills          Skill[]
+  careerGoals     CareerGoal[]
+  roadmaps        LearningRoadmap[]
+  plannerTasks    PlannerTask[]
+  studySchedules  StudySchedule[]
+  conversations   AIConversation[]
+  quizAttempts    QuizAttempt[]
+  projects        Project[]
+  hackathonMatches HackathonMatch[]
+  internshipMatches InternshipMatch[]
+  savedOpportunities SavedOpportunity[]
+  applications    Application[]
+  milestones      Milestone[]
+  progressRecords ProgressRecord[]
+  challengeAttempts ChallengeAttempt[]
+}
+
+// ---------------------------------------------------------------------------
+// Skills, goals, roadmaps
+// ---------------------------------------------------------------------------
+
+model Skill {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  name      String
+  category  String  @default("technical") // technical | aptitude | soft
+  level     Int     @default(0) // 0-100 self/assessed proficiency
+  target    Int     @default(80)
+  source    String  @default("manual") // manual | roadmap | assessment
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([profileId, name])
+}
+
+model CareerGoal {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  targetRole  String
+  description String @default("")
+  status      String @default("active") // active | achieved | paused
+  targetDate  DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model LearningRoadmap {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  targetRole String
+  summary    String @default("")
+  status     String @default("active")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  stages RoadmapStage[]
+}
+
+model RoadmapStage {
+  id        String @id @default(cuid())
+  roadmapId String
+  roadmap   LearningRoadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String @default("")
+  order       Int    @default(0)
+  status      String @default("pending") // pending | in_progress | completed
+
+  topics RoadmapTopic[]
+}
+
+model RoadmapTopic {
+  id        String @id @default(cuid())
+  stageId   String
+  stage     RoadmapStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+
+  title       String
+  resourceUrl String  @default("")
+  estHours    Int     @default(4)
+  status      String  @default("pending") // pending | in_progress | completed
+  order       Int     @default(0)
+  completedAt DateTime?
+}
+
+// ---------------------------------------------------------------------------
+// Planner
+// ---------------------------------------------------------------------------
+
+model PlannerTask {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String  @default("")
+  category    String  @default("learning") // learning | revision | project | hackathon | internship | break | personal | exam
+  priority    String  @default("medium") // low | medium | high
+  status      String  @default("pending") // pending | completed | skipped
+  date        DateTime
+  durationMin Int     @default(45)
+  autoGenerated Boolean @default(false)
+  rescheduledCount Int @default(0)
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([profileId, date])
+}
+
+model StudySchedule {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  weekday   Int    @default(1) // 1 = Monday ... 7 = Sunday
+  startTime String @default("18:00") // HH:MM (24h)
+  endTime   String @default("20:00")
+  label     String @default("Study block")
+  active    Boolean @default(true)
+
+  @@unique([profileId, weekday, startTime])
+}
+
+// ---------------------------------------------------------------------------
+// AI mentor
+// ---------------------------------------------------------------------------
+
+model AIConversation {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  title     String  @default("New conversation")
+  mode      String  @default("mentor") // mentor | hackathon | interview | project
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages AIMessage[]
+
+  @@index([profileId, updatedAt])
+}
+
+model AIMessage {
+  id             String @id @default(cuid())
+  conversationId String
+  conversation   AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  role      String // user | assistant | system
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Quizzes & assessments
+// ---------------------------------------------------------------------------
+
+model QuizQuestion {
+  id          String @id @default(cuid())
+  domain      String
+  topic       String
+  difficulty  String @default("beginner") // beginner | intermediate | advanced
+  kind        String @default("mcq") // mcq | aptitude | reasoning | interview | programming
+  prompt      String
+  options     String // JSON string[]
+  correctIndex Int
+  hint        String @default("") // progressive nudge shown before the answer
+  explanation String @default("")
+
+  answers QuizAnswer[]
+  challengeAttempts ChallengeAttempt[]
+
+  @@index([domain, difficulty])
+}
+
+model QuizAttempt {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  domain     String
+  difficulty String
+  score      Int
+  total      Int
+  weakTopics String @default("[]") // JSON string[]
+  createdAt  DateTime @default(now())
+
+  answers QuizAnswer[]
+}
+
+model QuizAnswer {
+  id         String @id @default(cuid())
+  attemptId  String
+  attempt    QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId String
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  selectedIndex Int
+  correct       Boolean
+  topic         String @default("")
+}
+
+// Problem-solving arena
+model ChallengeAttempt {
+  id         String @id @default(cuid())
+  profileId  String
+  profile    StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  questionId String
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  hintsUsed Int     @default(0)
+  solved    Boolean @default(false)
+  answer    String  @default("")
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Opportunities
+// ---------------------------------------------------------------------------
+
+model Hackathon {
+  id          String @id @default(cuid())
+  externalId  String @unique // stable id from the source, prevents duplicates
+  sourceName  String // Devpost, Unstop, SIH, ...
+  sourceUrl   String @unique // official registration link
+  title       String
+  organization String @default("")
+  mode        String @default("Online") // Online | In-person | Hybrid
+  themes      String @default("[]") // JSON string[]
+  eligibility String @default("")
+  description String @default("")
+  prizeInfo   String @default("")
+  registrationDeadline DateTime?
+  submissionDeadline   DateTime?
+  beginnerFriendly     Boolean @default(false)
+  verified    Boolean  @default(true) // came from an official source
+  fetchedAt   DateTime @default(now())
+
+  matches HackathonMatch[]
+
+  @@index([registrationDeadline])
+}
+
+model HackathonMatch {
+  id          String @id @default(cuid())
+  profileId   String
+  profile     StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  hackathonId String
+  hackathon   Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+
+  score      Int    @default(0)
+  reason     String @default("")
+  skills     String @default("[]") // JSON string[]
+  preparation String @default("[]") // JSON string[]
+  projectIdeas String @default("[]") // JSON string[]
+  status     String @default("recommended") // recommended | saved | joined | dismissed
+  createdAt  DateTime @default(now())
+
+  @@unique([profileId, hackathonId])
+}
+
+model InternshipOpportunity {
+  id          String @id @default(cuid())
+  externalId  String @unique
+  sourceName  String
+  sourceUrl   String @unique
+  company     String
+  role        String
+  location    String @default("")
+  workMode    String @default("") // Remote | On-site | Hybrid
+  duration    String @default("")
+  stipend     String @default("")
+  eligibility String @default("")
+  skills      String @default("[]") // JSON string[]
+  domain      String @default("")
+  description String @default("")
+  applicationDeadline DateTime?
+  verified    Boolean  @default(true)
+  fetchedAt   DateTime @default(now())
+
+  matches InternshipMatch[]
+}
+
+model InternshipMatch {
+  id            String @id @default(cuid())
+  profileId     String
+  profile       StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  opportunityId String
+  opportunity   InternshipOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  score      Int    @default(0)
+  reason     String @default("")
+  gapSkills  String @default("[]") // JSON string[]
+  status     String @default("recommended") // recommended | saved | applied | dismissed
+  createdAt  DateTime @default(now())
+
+  @@unique([profileId, opportunityId])
+}
+
+model SavedOpportunity {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  kind      String // hackathon | internship
+  refId     String
+  createdAt DateTime @default(now())
+
+  @@unique([profileId, kind, refId])
+}
+
+model Application {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  kind      String // hackathon | internship
+  refId     String
+  title     String @default("")
+  status    String @default("preparing") // preparing | submitted | interview | offer | rejected
+  notes     String @default("")
+  appliedAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Projects & progress
+// ---------------------------------------------------------------------------
+
+model Project {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String @default("")
+  status      String @default("idea") // idea | building | completed
+  repoUrl     String @default("")
+  demoUrl     String @default("")
+  hackathonId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Milestone {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  key         String // stable identifier, e.g. "first-quiz"
+  title       String
+  description String @default("")
+  category    String @default("learning") // learning | project | quiz | hackathon | internship | career
+  target      Int    @default(1)
+  current     Int    @default(0)
+  status      String @default("upcoming") // upcoming | current | completed
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  @@unique([profileId, key])
+}
+
+model ProgressRecord {
+  id        String @id @default(cuid())
+  profileId String
+  profile   StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  date   DateTime @default(now())
+  metric String // tasks_completed | quiz_score | skill_points | readiness
+  value  Int    @default(0)
+  note   String @default("")
+
+  @@index([profileId, date])
+}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+model Notification {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type    String // planner | deadline | hackathon | internship | milestone | quiz | career
+  title   String
+  body    String @default("")
+  href    String @default("")
+  readAt  DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

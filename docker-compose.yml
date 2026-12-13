@@ -1,0 +1,26 @@
+# PostgreSQL for ACADEMIA (production-parity local database).
+#   1) docker compose up -d
+#   2) prisma/schema.prisma -> provider = "postgresql"
+#   3) .env -> DATABASE_URL="postgresql://academia:academia@localhost:5432/academia?schema=public"
+#   4) npm run db:push && npm run db:seed
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: academia-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: academia
+      POSTGRES_PASSWORD: academia
+      POSTGRES_DB: academia
+    ports:
+      - "5432:5432"
+    volumes:
+      - academia_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U academia -d academia"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  academia_pgdata:
