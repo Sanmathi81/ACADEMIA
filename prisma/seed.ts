@@ -211,6 +211,14 @@ async function main() {
   if (process.env.NODE_ENV === "production") {
     throw new Error("Refusing to seed the demo account in production.");
   }
+  if (
+    process.env.DATABASE_PROVIDER === "postgresql" &&
+    process.env.ALLOW_DEMO_SEED !== "true"
+  ) {
+    throw new Error(
+      "Refusing to seed a PostgreSQL database without ALLOW_DEMO_SEED=true.",
+    );
+  }
 
   const prisma = new PrismaClient({ adapter: await createDatabaseAdapter() });
   try {

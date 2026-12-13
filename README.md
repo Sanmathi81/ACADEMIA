@@ -39,6 +39,7 @@ study blocks and a few planner tasks so every screen has real content.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
+| `DATABASE_PROVIDER` | yes | `sqlite` locally; set to `postgresql` for deployment |
 | `DATABASE_URL` | yes | `file:./dev.db` locally, a PostgreSQL URL in production |
 | `AUTH_SECRET` | yes | Signs the session JWT (32+ characters) |
 | `CRON_SECRET` | yes | Shared secret for the background job endpoints |
@@ -87,7 +88,8 @@ npm run prisma:generate && npm run db:push
 schema; the checked-in schema remains SQLite for local development. The runtime
 selects the matching Prisma driver adapter from `DATABASE_PROVIDER`.
 `npm run db:seed` is intended for local development and refuses to create the
-demo student when `NODE_ENV=production`.
+demo student when `NODE_ENV=production`. PostgreSQL seeding also requires
+`ALLOW_DEMO_SEED=true`; never set that flag for a production database.
 
 ---
 

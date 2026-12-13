@@ -8,8 +8,8 @@ import { createDatabaseAdapter } from "@/lib/database-adapter";
  * keeps the app runnable on every platform — including Windows-on-ARM — with
  * no native query engine to compile.
  *
- * Switching to PostgreSQL in production means swapping this adapter for
- * `@prisma/adapter-pg`; every query in the app stays exactly the same.
+ * The selected provider controls which driver adapter is loaded; application
+ * queries stay the same across SQLite and PostgreSQL.
  */
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
