@@ -8,7 +8,6 @@ export function BrandMark({ className }: { className: string }) {
       width={192}
       height={192}
       className={className}
-      priority
     />
   );
 }

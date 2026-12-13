@@ -78,14 +78,16 @@ Prisma engine has no build.
 
 ```bash
 docker compose up -d                       # starts Postgres 16 on :5432
-# prisma/schema.prisma -> provider = "postgresql"
-# .env -> DATABASE_URL="postgresql://academia:academia@localhost:5432/academia?schema=public"
-npm run db:push && npm run db:seed
+# .env: DATABASE_PROVIDER="postgresql"
+# .env: DATABASE_URL="postgresql://academia:academia@localhost:5432/academia?schema=public"
+npm run prisma:generate && npm run db:push
 ```
 
-The only other change is swapping the adapter in `src/lib/db.ts` for
-`@prisma/adapter-pg`; every query in the app stays identical. The schema avoids
-SQLite-only features for exactly this reason.
+`scripts/prisma-cli.mjs` generates the PostgreSQL client from the same model
+schema; the checked-in schema remains SQLite for local development. The runtime
+selects the matching Prisma driver adapter from `DATABASE_PROVIDER`.
+`npm run db:seed` is intended for local development and refuses to create the
+demo student when `NODE_ENV=production`.
 
 ---
 
@@ -168,7 +170,9 @@ SQLite-only features for exactly this reason.
 
 ## 4. Background jobs
 
-All three endpoints are `POST` and require `x-cron-secret: $CRON_SECRET`.
+Job endpoints accept `POST` with `x-cron-secret: $CRON_SECRET`. They also accept
+authenticated `GET` requests for Vercel Cron
+(`Authorization: Bearer $CRON_SECRET`).
 
 | Endpoint | Suggested schedule | What it does |
 | --- | --- | --- |
@@ -182,14 +186,16 @@ curl -X POST http://localhost:3000/api/jobs/weekly-hackathons \
   -H "x-cron-secret: $CRON_SECRET"
 ```
 
-On Vercel, put the same calls in `vercel.json` under `crons`. Any external
-scheduler works too.
+`vercel.json` schedules all four jobs in UTC. Vercel sends the `CRON_SECRET`
+environment variable as a bearer token; other schedulers can continue using the
+`x-cron-secret` header.
 
 ---
 
 ## 5. Verification
 
 ```bash
+npm run lint        # ESLint
 npm run typecheck   # TypeScript, no emit
 npm run build       # production build (also runs prisma generate)
 npm run verify      # end-to-end smoke test (needs the server running)
@@ -262,16 +268,19 @@ These are requirements, not aspirations:
 
 ## 8. Deployment
 
-**Vercel + PostgreSQL (recommended)**
+**Vercel + PostgreSQL**
 
-1. Provision Postgres (Neon, Supabase, RDS, or the bundled `docker-compose.yml`).
-2. Set the provider in `prisma/schema.prisma` to `postgresql` and swap the adapter
-   in `src/lib/db.ts` for `@prisma/adapter-pg`.
-3. Add `DATABASE_URL`, `AUTH_SECRET`, `CRON_SECRET` and `GEMINI_API_KEY` as project
-   environment variables — never in the repo.
-4. `npx prisma db push` (or `prisma migrate deploy` once you switch to migrations),
-   then run the seed once.
-5. Add the cron entries from section 4.
+1. Provision a PostgreSQL database and connect it to the Vercel project.
+2. Set `DATABASE_PROVIDER=postgresql`, `DATABASE_URL`, `AUTH_SECRET`, and
+   `CRON_SECRET` in Vercel project settings. Add `GEMINI_API_KEY` if live AI
+   mentor responses are desired. Never commit these values.
+3. Before the first deployment, apply the schema with
+   `DATABASE_PROVIDER=postgresql npm run db:push` using the production database
+   URL. The build generates the PostgreSQL Prisma client automatically.
+4. Do not run `npm run db:seed` against production; registration creates student
+   accounts, and the seed is only for local development.
+5. Deploy with the default `npm run build` command. The four cron schedules are
+   defined in `vercel.json` (UTC); Vercel authenticates them with `CRON_SECRET`.
 
 **Notes for production**
 
@@ -279,8 +288,8 @@ These are requirements, not aspirations:
 - Cookies are `secure` in production, so serve over HTTPS.
 - The 192×192 and 512×512 PNG app icons are included in `public/icons/` and used
   by the installable app manifest.
-- SQLite is fine for a single-instance demo, but use PostgreSQL for anything
-  multi-user or serverless.
+- SQLite is supported for local development. Use PostgreSQL for production and
+  serverless deployment; Vercel's filesystem is not persistent storage.
 
 ---
 

@@ -9,8 +9,8 @@ export function PwaRegister() {
     if (process.env.NODE_ENV !== "production") return;
 
     const register = () => {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        /* installability is a bonus, never a blocker */
+      navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
+        console.error("Service worker registration failed.", error);
       });
     };
 

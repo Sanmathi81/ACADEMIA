@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db";
 import { detectTrack } from "@/lib/domain";
 import { generateSchedule } from "@/lib/planner";
 import { syncMilestones } from "@/lib/milestones";
-import { buildRoadmapForTrack, LEVEL_INDEX } from "@/lib/roadmaps";
+import { buildRoadmapForTrack } from "@/lib/roadmaps";
 
 export type OnboardingState = { error?: string; fieldErrors?: Record<string, string> } | null;
 
@@ -115,7 +115,6 @@ export async function completeOnboardingAction(
   });
 
   const stages = buildRoadmapForTrack(track.id, data.skillLevel);
-  const startIndex = LEVEL_INDEX[data.skillLevel] ?? 0;
 
   await prisma.learningRoadmap.create({
     data: {

@@ -1,14 +1,7 @@
 // ACADEMIA — normalized data model
 // ---------------------------------------------------------------------------
-// DATABASE PROVIDER
-// This repo ships with SQLite so `npm run setup` works with zero external
-// services (ideal for a hackathon demo). To run on PostgreSQL:
-//   1) docker compose up -d
-//   2) change provider below to "postgresql"
-//   3) set DATABASE_URL in .env
-//   4) npm run db:push && npm run db:seed
-// The schema deliberately avoids SQLite-only features, so no other edit is
-// required to switch.
+// SQLite is the local default. scripts/prisma-cli.mjs generates this same
+// model schema with a PostgreSQL provider when DATABASE_PROVIDER=postgresql.
 // ---------------------------------------------------------------------------
 
 generator client {
@@ -22,7 +15,6 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = env("DATABASE_URL")
 }
 
 // ---------------------------------------------------------------------------

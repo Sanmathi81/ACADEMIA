@@ -5,38 +5,48 @@
   "description": "ACADEMIA - a student's personal growth companion: AI mentor, roadmap, planner, opportunities and career readiness.",
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "npm run prisma:generate && next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "db:push": "prisma db push",
+    "prisma:generate": "node scripts/prisma-cli.mjs generate",
+    "db:push": "node scripts/prisma-cli.mjs db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
-    "setup": "prisma generate && prisma db push && tsx prisma/seed.ts",
+    "setup": "npm run prisma:generate && npm run db:push && npm run db:seed",
     "verify": "node scripts/smoke-app.mjs",
     "verify:planner": "node scripts/check-planner.mjs"
   },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
+  "engines": {
+    "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
+  },
+  "overrides": {
+    "postcss": "^8.5.35",
+    "effect": "^3.22.6"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",
-    "@prisma/client": "^6.2.1",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^13.2.0",
     "jose": "^5.9.6",
     "next": "^15.1.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.10.5",
     "@types/react": "^19.0.4",
     "@types/react-dom": "^19.0.2",
-    "prisma": "^6.2.1",
+    "dotenv": "^18.0.10",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
+    "prisma": "^7.10.1",
     "tailwindcss": "^4.0.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3"

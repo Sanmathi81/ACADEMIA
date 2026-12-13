@@ -1,10 +1,10 @@
-import path from "node:path";
+import "dotenv/config";
 
 import { PrismaClient } from "@prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import bcrypt from "bcryptjs";
 
 import { CHALLENGES, QUESTIONS } from "./data/questions";
+import { createDatabaseAdapter } from "../src/lib/database-adapter";
 import { buildRoadmapForTrack } from "../src/lib/roadmaps";
 import { detectTrack } from "../src/lib/domain";
 
@@ -16,18 +16,10 @@ import { detectTrack } from "../src/lib/domain";
  * written by the live source adapters, so no invented opportunity can appear.
  */
 
-const url = process.env.DATABASE_URL?.startsWith("file:")
-  ? `file:${path.join(process.cwd(), "prisma", process.env.DATABASE_URL.slice("file:".length))}`
-  : process.env.DATABASE_URL;
-
-const prisma = new PrismaClient({
-  adapter: new PrismaBetterSqlite3({ url: url! }),
-});
-
 const DEMO_EMAIL = "demo@academia.app";
 const DEMO_PASSWORD = "Demo1234";
 
-async function seedQuestions() {
+async function seedQuestions(prisma: PrismaClient) {
   const all = [...QUESTIONS, ...CHALLENGES];
 
   // Idempotent: the bank is reference data owned by the seed.
@@ -49,7 +41,7 @@ async function seedQuestions() {
   console.log(`  questions: ${all.length}`);
 }
 
-async function seedDemoStudent() {
+async function seedDemoStudent(prisma: PrismaClient) {
   const existing = await prisma.user.findUnique({ where: { email: DEMO_EMAIL } });
   if (existing) {
     console.log("  demo student: already present");
@@ -216,17 +208,23 @@ async function seedDemoStudent() {
 }
 
 async function main() {
-  console.log("Seeding ACADEMIA...");
-  await seedQuestions();
-  await seedDemoStudent();
-  console.log("Done. Opportunities are fetched live from the app, never seeded.");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to seed the demo account in production.");
+  }
+
+  const prisma = new PrismaClient({ adapter: await createDatabaseAdapter() });
+  try {
+    console.log("Seeding ACADEMIA...");
+    await seedQuestions(prisma);
+    await seedDemoStudent(prisma);
+    console.log("Done. Opportunities are fetched live from the app, never seeded.");
+  } finally {
+    await prisma.$disconnect();
+  }
 }
 
 main()
   .catch((error) => {
     console.error(error);
     process.exitCode = 1;
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
   });

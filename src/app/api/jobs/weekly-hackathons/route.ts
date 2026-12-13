@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/db";
+import { authorizeCronRequest } from "@/lib/cron-auth";
 import { refreshHackathonMatches } from "@/lib/matching";
 import { parsePrefs } from "@/lib/notification-prefs";
 import { syncHackathons } from "@/lib/sources";
@@ -15,17 +16,9 @@ import { syncHackathons } from "@/lib/sources";
  * It fetches from the verified sources once, then rebuilds every onboarded
  * student's matches and notifies the ones who left that notification on.
  */
-export async function POST(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    return NextResponse.json(
-      { error: "CRON_SECRET is not configured on the server." },
-      { status: 500 },
-    );
-  }
-  if (request.headers.get("x-cron-secret") !== secret) {
-    return NextResponse.json({ error: "Unauthorised." }, { status: 401 });
-  }
+async function run(request: Request) {
+  const authError = authorizeCronRequest(request);
+  if (authError) return authError;
 
   const sync = await syncHackathons();
 
@@ -65,3 +58,6 @@ export async function POST(request: Request) {
     notified,
   });
 }
+
+export const GET = run;
+export const POST = run;

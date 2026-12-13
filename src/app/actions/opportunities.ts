@@ -6,7 +6,6 @@ import { getProfileOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { refreshHackathonMatches, refreshInternshipMatches } from "@/lib/matching";
 import { syncHackathons, syncInternships } from "@/lib/sources";
-import { daysUntil, toList } from "@/lib/utils";
 
 /** Weekly job: pull hackathons from verified sources and rebuild the matches. */
 export async function refreshHackathonsAction(): Promise<void> {

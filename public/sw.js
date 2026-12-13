@@ -2,9 +2,8 @@
    offline screen instead of a browser error. It deliberately caches only
    static shell assets; student data always comes from the network. */
 
-const CACHE = "academia-shell-v2";
+const CACHE = "academia-shell-v3";
 const SHELL = [
-  "/",
   "/offline.html",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -12,7 +11,12 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).catch(() => undefined));
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).catch((error) => {
+      console.error("Service worker shell cache failed.", error);
+      throw error;
+    }),
+  );
   self.skipWaiting();
 });
 
@@ -38,7 +42,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/_next/static") || url.pathname.startsWith("/icons/")) {
+  if (url.pathname.startsWith("/icons/")) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>

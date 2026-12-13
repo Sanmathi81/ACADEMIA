@@ -1,7 +1,6 @@
-import path from "node:path";
-
 import { PrismaClient } from "@prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+
+import { createDatabaseAdapter } from "@/lib/database-adapter";
 
 /**
  * Prisma Client is created through a driver adapter because the project uses
@@ -12,26 +11,12 @@ import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
  * Switching to PostgreSQL in production means swapping this adapter for
  * `@prisma/adapter-pg`; every query in the app stays exactly the same.
  */
-function resolveDatabaseUrl(): string {
-  const raw = process.env.DATABASE_URL?.trim();
-  if (!raw) {
-    throw new Error("DATABASE_URL is not set. Copy .env.example to .env and run `npm run setup`.");
-  }
-  if (!raw.startsWith("file:")) return raw;
-
-  // The Prisma CLI resolves `file:./dev.db` relative to prisma/schema.prisma,
-  // so the runtime adapter must resolve it the same way.
-  const filePath = raw.slice("file:".length);
-  if (path.isAbsolute(filePath)) return raw;
-  return `file:${path.join(process.cwd(), "prisma", filePath)}`;
-}
-
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
-    adapter: new PrismaBetterSqlite3({ url: resolveDatabaseUrl() }),
+    adapter: await createDatabaseAdapter(),
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 

@@ -8,6 +8,7 @@ build/
 .env*.local
 prisma/dev.db
 prisma/dev.db-journal
+prisma/.schema.postgresql.generated.prisma
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
